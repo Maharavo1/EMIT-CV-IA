@@ -62,16 +62,9 @@ def autoriser(nom, prenom, email, matricule):
         db.commit()
 
 
-def token_dans_dernier_email():
-    import re
-    m = re.search(r"token=([\w-]+)", mail.OUTBOX[-1]["body"])
-    assert m, "aucun lien de vérification dans le dernier e-mail"
-    return m.group(1)
-
-
 @pytest.fixture
 def faire_etudiant(client):
-    """Fabrique : parcourt le VRAI parcours d'inscription (liste autorisée -> e-mail -> confirmation) et retourne (en-têtes, id)."""
+    """Fabrique : parcourt le parcours d'inscription immédiate et retourne (en-têtes, id)."""
     compteur = {"n": 0}
 
     def _make(nom="Étudiant Test", mention="Informatique", niveau="M1"):
@@ -85,9 +78,9 @@ def faire_etudiant(client):
         niv = next(x for x in m["niveaux"] if x["nom"] == niveau)
         r = client.post("/api/v1/auth/inscription", json={"nom": famille, "prenom": prenom, "email": f"etu{n}@test.mg", "mot_de_passe": "Motdepasse1",
                                                           "matricule": f"MAT-{n:03d}", "mention_id": m["id"], "niveau_id": niv["id"]})
-        assert r.status_code == 202, r.text
-        v = client.post("/api/v1/auth/verification", json={"token": token_dans_dernier_email(), "mot_de_passe": "Motdepasse1"})
-        assert v.status_code == 201, v.text
+        assert r.status_code == 201, r.text
+        v = client.post("/api/v1/auth/connexion", json={"email": f"etu{n}@test.mg", "mot_de_passe": "Motdepasse1"})
+        assert v.status_code == 200, v.text
         return {"Authorization": f"Bearer {v.json()['access_token']}"}, v.json()["utilisateur"]["id"]
 
     return _make

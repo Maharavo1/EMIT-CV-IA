@@ -1,4 +1,4 @@
-"""Inscription (étudiants autorisés + e-mail vérifié), connexion, rafraîchissement du jeton, déconnexion."""
+"""Inscription d’étudiants autorisés, connexion, rafraîchissement du jeton et déconnexion."""
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,7 +9,7 @@ from app.core.deps import get_current_user
 from app.core.security import create_token, decode_token, verify_password
 from app.db.session import get_db
 from app.models import Utilisateur
-from app.schemas.auth import ConnexionIn, InscriptionIn, MessageOut, TokenOut, UtilisateurOut, VerificationIn
+from app.schemas.auth import ConnexionIn, InscriptionIn, MessageOut, TokenOut, UtilisateurOut
 from app.services import acces
 from app.services.journal import journaliser
 
@@ -32,18 +32,11 @@ def _token_out(user: Utilisateur) -> TokenOut:
     return TokenOut(access_token=create_token(user.id, "access"), utilisateur=UtilisateurOut.model_validate(user))
 
 
-@router.post("/inscription", response_model=MessageOut, status_code=202, summary="Demander la création d'un compte étudiant (liste autorisée)")
+@router.post("/inscription", response_model=MessageOut, status_code=201, summary="Créer immédiatement un compte étudiant autorisé")
 def inscription(data: InscriptionIn, request: Request, db: Session = Depends(get_db)):
     acces.demander_inscription(db, nom=data.nom, prenom=data.prenom, email=data.email, matricule=data.matricule, mot_de_passe=data.mot_de_passe,
                                mention_id=data.mention_id, niveau_id=data.niveau_id, ip=_ip(request))
-    return MessageOut(message="Un e-mail de confirmation vient de vous être envoyé. Ouvrez le lien qu'il contient pour activer votre compte.")
-
-
-@router.post("/verification", response_model=TokenOut, status_code=201, summary="Confirmer l'e-mail et créer le compte")
-def verification(data: VerificationIn, request: Request, response: Response, db: Session = Depends(get_db)):
-    etu = acces.confirmer_inscription(db, token=data.token, mot_de_passe=data.mot_de_passe, ip=_ip(request))
-    _poser_cookie(response, etu.id)
-    return _token_out(etu)
+    return MessageOut(message="Votre compte étudiant a été créé. Vous pouvez maintenant vous connecter.")
 
 
 @router.post("/connexion", response_model=TokenOut, summary="Se connecter")

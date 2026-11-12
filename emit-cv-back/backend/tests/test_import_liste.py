@@ -111,4 +111,4 @@ def test_fichier_de_test_fourni_100_etudiants(client, admin):
     # et un étudiant du fichier peut s'inscrire
     ins = client.post("/api/v1/auth/inscription", json={"nom": "TEST007", "prenom": "Etudiant007", "email": "etudiant007@example.org", "matricule": "TEST-EMIT-0007",
                                                        "mot_de_passe": "Motdepasse1", "mention_id": 1})
-    assert ins.status_code == 202
+    assert ins.status_code == 201

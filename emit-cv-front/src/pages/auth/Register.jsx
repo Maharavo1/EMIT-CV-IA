@@ -31,11 +31,16 @@ export default function Register() {
 
     if (form.password.length < 8) return setError(t("register.weak"));
     if (form.password !== form.confirm) return setError(t("register.mismatch"));
+    const parts = form.nom.trim().split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return setError(t("register.fullNameRequired"));
 
     setLoading(true);
     try {
       await registerRequest({
-        nom: form.nom.trim(),
+        // Le design conserve « Nom complet » : dernier élément = prénom,
+        // éléments précédents = nom de famille, comme dans le fichier Excel.
+        nom: parts.slice(0, -1).join(" "),
+        prenom: parts.at(-1),
         email: form.email.trim(),
         matricule: form.matricule.trim(),
         password: form.password,
@@ -43,7 +48,10 @@ export default function Register() {
       navigate(ROUTES.LOGIN, { state: { registered: true } });
     } catch (err) {
       const status = err.response?.status;
-      if (status === 400 || status === 409) setError(t("register.exists"));
+      const detail = err.response?.data?.detail;
+      if (status === 403) setError(detail || t("register.notAllowed"));
+      else if (status === 409) setError(detail || t("register.exists"));
+      else if (status === 422) setError(detail || t("register.invalid"));
       else if (!err.response) setError(t("login.network"));
       else setError(t("login.generic"));
     } finally {

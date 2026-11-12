@@ -1,16 +1,14 @@
-"""Accès réservé aux étudiants autorisés : import de la liste officielle (Excel), inscription et vérification d'e-mail.
+"""Accès réservé aux étudiants autorisés : import de la liste officielle (Excel) et inscription.
 
 Règles de sécurité :
 - l'autorisation est vérifiée CÔTÉ SERVEUR : (email, matricule, nom, prénom) doivent correspondre à une même entrée de la liste ;
 - une entrée ne sert qu'une fois (colonne utilisateur_id UNIQUE) : impossible d'ouvrir deux comptes avec la même identité ;
-- AUCUN compte n'est créé avant la confirmation de l'e-mail ; la confirmation exige le jeton reçu par e-mail ET le mot de passe choisi ;
+- le compte est créé immédiatement après validation côté serveur ; aucune vérification par e-mail n'est utilisée ;
 - les réponses ne disent jamais si un e-mail/matricule existe, est déjà utilisé, ou si le nom diffère (message unique) ;
 - jetons stockés hachés (SHA-256), à durée limitée, nombre d'essais limité ; compteurs de débit en base."""
 import hashlib
 import io
 import re
-import secrets
-from datetime import timedelta
 
 from email_validator import EmailNotValidError, validate_email
 from fastapi import HTTPException
@@ -22,10 +20,9 @@ from sqlalchemy.orm import Session
 from app.ai.skills_taxonomy import normalize
 from app.core import ratelimit
 from app.core.config import settings
-from app.core.security import hash_password, verify_password
-from app.models import (Administrateur, Etudiant, EtudiantAutorise, ImportLigne, ImportListe, InscriptionEnAttente, Mention, NiveauEtude, Profile,
-                        Utilisateur, en_utc, utcnow)
-from app.services import email as mail
+from app.core.security import hash_password
+from app.models import (Administrateur, Etudiant, EtudiantAutorise, ImportLigne, ImportListe, Mention, NiveauEtude, Profile,
+                        Utilisateur, utcnow)
 from app.services.journal import journaliser
 
 MATRICULE_RE = re.compile(r"^[A-Za-z0-9/_.-]{3,40}$")
@@ -46,22 +43,13 @@ def _cle_nom(s: str) -> str:
     return normalize(s)
 
 
-def _hash_token(t: str) -> str:
-    return hashlib.sha256(t.encode()).hexdigest()
-
-
 # ===================================================================================== Inscription
-def _envoyer_lien(autorise: EtudiantAutorise, token: str) -> None:
-    lien = f"{settings.public_url.rstrip('/')}/verification?token={token}"
-    mail.envoyer(autorise.email, "Confirmez votre inscription à EMIT CV",
-                 f"Bonjour {autorise.prenom},\n\nPour finaliser la création de votre compte, ouvrez ce lien puis saisissez le mot de passe choisi à l'inscription "
-                 f"(valable {settings.verif_token_minutes} minutes) :\n\n{lien}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message : aucun compte ne sera créé.")
-
-
-def demander_inscription(db: Session, *, nom: str, prenom: str, email: str, matricule: str, mot_de_passe: str, mention_id: int, niveau_id: int | None, ip: str) -> None:
+def demander_inscription(db: Session, *, nom: str, prenom: str, email: str, matricule: str, mot_de_passe: str, mention_id: int | None, niveau_id: int | None, ip: str) -> Utilisateur:
     ratelimit.verifier(db, f"inscription:ip:{ip}", settings.inscription_limit, 3600)
     ratelimit.verifier(db, f"inscription:mat:{norm_matricule(matricule)}", settings.inscription_limit_matricule, 3600)
-    if not db.get(Mention, mention_id):
+    if mention_id is None:
+        mention_id = db.scalar(select(Mention.id).order_by(Mention.id))
+    if mention_id is None or not db.get(Mention, mention_id):
         raise HTTPException(422, "Mention inconnue.")
     if niveau_id:
         niv = db.get(NiveauEtude, niveau_id)
@@ -73,48 +61,18 @@ def demander_inscription(db: Session, *, nom: str, prenom: str, email: str, matr
           and db.scalar(select(Etudiant.id).where(Etudiant.matricule == a.matricule)) is None)
     if not ok:
         raise HTTPException(403, MESSAGE_REFUS)
-    ancienne = db.scalar(select(InscriptionEnAttente).where(InscriptionEnAttente.autorise_id == a.id))
-    if ancienne:
-        db.delete(ancienne)
-        db.flush()
-    token = secrets.token_urlsafe(32)
-    db.add(InscriptionEnAttente(autorise_id=a.id, mdp_hash=hash_password(mot_de_passe), mention_id=mention_id, niveau_id=niveau_id,
-                                token_hash=_hash_token(token), expire_le=utcnow() + timedelta(minutes=settings.verif_token_minutes)))
-    db.commit()
-    _envoyer_lien(a, token)
-
-
-def confirmer_inscription(db: Session, *, token: str, mot_de_passe: str, ip: str) -> Utilisateur:
-    ratelimit.verifier(db, f"verif:ip:{ip}", settings.verif_limit, 600)
-    refus = HTTPException(400, "Lien invalide ou expiré, ou mot de passe incorrect. Refaites votre inscription pour recevoir un nouveau lien.")
-    p = db.scalar(select(InscriptionEnAttente).where(InscriptionEnAttente.token_hash == _hash_token(token or "")))
-    if p is None or en_utc(p.expire_le) < utcnow():
-        if p is not None:
-            db.delete(p)
-            db.commit()
-        raise refus
-    if not verify_password(mot_de_passe, p.mdp_hash):
-        p.tentatives += 1
-        if p.tentatives >= settings.verif_max_tentatives:
-            db.delete(p)
-        db.commit()
-        raise refus
-    a = db.get(EtudiantAutorise, p.autorise_id, with_for_update=True)
-    if a is None or a.utilisateur_id is not None:
-        raise refus
-    nom_complet = f"{a.prenom} {a.nom}".strip()
-    etu = Etudiant(nom=nom_complet, email=a.email, mot_de_passe_hash=p.mdp_hash, matricule=a.matricule, mention_id=p.mention_id)
-    etu.niveau_id = p.niveau_id
+    etu = Etudiant(nom=f"{prenom} {nom}".strip(), email=a.email, mot_de_passe_hash=hash_password(mot_de_passe),
+                   matricule=a.matricule, mention_id=mention_id)
+    etu.niveau_id = niveau_id
     etu.profil = Profile()
     etu.disponible = True
     try:
         db.add(etu)
         db.flush()
         a.utilisateur_id, a.compte_cree_le = etu.id, utcnow()
-        db.delete(p)
-        journaliser(db, etu.id, "Création du compte étudiant (e-mail vérifié)")
+        journaliser(db, etu.id, "Création du compte étudiant")
         db.commit()
-    except IntegrityError:  # filet de sécurité : les contraintes d'unicité en base ont le dernier mot
+    except IntegrityError:
         db.rollback()
         raise HTTPException(409, "Un compte existe déjà pour cette identité.")
     return etu

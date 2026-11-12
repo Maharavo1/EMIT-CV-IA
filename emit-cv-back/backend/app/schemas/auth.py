@@ -18,7 +18,7 @@ class InscriptionIn(BaseModel):
     email: EmailStr
     mot_de_passe: str
     matricule: str = Field(min_length=3, max_length=40, pattern=r"^[A-Za-z0-9/_.-]+$")
-    mention_id: int  # obligatoire : Mention 1 — regrouper — 1..* Etudiant
+    mention_id: int | None = None  # le serveur choisit la première mention si le formulaire ne la fournit pas
     niveau_id: int | None = None
 
     _mdp = field_validator("mot_de_passe")(valider_mot_de_passe)
@@ -37,11 +37,6 @@ class InscriptionIn(BaseModel):
     @classmethod
     def email_min(cls, v: str) -> str:
         return v.lower()
-
-
-class VerificationIn(BaseModel):
-    token: str = Field(min_length=20, max_length=200)
-    mot_de_passe: str = Field(min_length=1, max_length=128)
 
 
 class MessageOut(BaseModel):
