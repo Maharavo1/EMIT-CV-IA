@@ -1,26 +1,21 @@
 import api from "./axiosInstance";
-import { notifStore } from "@/data/notifStore";
-
-const MOCK = import.meta.env.VITE_AUTH_MOCK !== "false";
 
 /**
- * GET /api/notifications/
- * Réponse : [{ id, message, date, lu }]  (en démo : { id, key, params, date, lu })
+ * GET /api/v1/notifications
+ * Réponse backend : { non_lues: number, items: [{ id, message, date, lu }] }.
+ * Le composant reçoit uniquement la liste pour conserver son interface actuelle.
  */
-export const getNotifications = async (role) => {
-  if (MOCK) return notifStore.list(role);
-  const { data } = await api.get("/notifications/");
-  return data;
+export const getNotifications = async () => {
+  const { data } = await api.get("/notifications");
+  return Array.isArray(data) ? data : data.items || [];
 };
 
-/** PATCH /api/notifications/{id}/  { lu: true } */
-export const markNotificationRead = async (role, id) => {
-  if (MOCK) return notifStore.markRead(role, id);
-  await api.patch(`/notifications/${id}/`, { lu: true });
+/** PATCH /api/v1/notifications/{id}/lu */
+export const markNotificationRead = async (_role, id) => {
+  await api.patch(`/notifications/${id}/lu`);
 };
 
-/** POST /api/notifications/tout-lire/ */
-export const markAllNotificationsRead = async (role) => {
-  if (MOCK) return notifStore.markAll(role);
-  await api.post("/notifications/tout-lire/");
+/** POST /api/v1/notifications/tout-lire */
+export const markAllNotificationsRead = async () => {
+  await api.post("/notifications/tout-lire");
 };

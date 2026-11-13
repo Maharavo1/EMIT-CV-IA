@@ -14,9 +14,9 @@ export default function NotificationBell({ btnClass = "" }) {
 
   const load = useCallback(() => {
     if (!role) return;
-    getNotifications(role)
+    getNotifications()
       .then(setItems)
-      .catch(() => {});
+      .catch(() => { });
   }, [role]);
 
   // Chargement + mise à jour (événement local et vérification toutes les 30 s)
@@ -47,15 +47,23 @@ export default function NotificationBell({ btnClass = "" }) {
 
   const unread = items.filter((n) => !n.lu).length;
 
-  const read = (n) => {
+  const read = async (n) => {
     if (n.lu) return;
     setItems((list) => list.map((x) => (x.id === n.id ? { ...x, lu: true } : x)));
-    markNotificationRead(role, n.id);
+    try {
+      await markNotificationRead(role, n.id);
+    } catch {
+      load();
+    }
   };
 
-  const readAll = () => {
+  const readAll = async () => {
     setItems((list) => list.map((x) => ({ ...x, lu: true })));
-    markAllNotificationsRead(role);
+    try {
+      await markAllNotificationsRead(role);
+    } catch {
+      load();
+    }
   };
 
   const formatDate = (d) =>
@@ -101,9 +109,8 @@ export default function NotificationBell({ btnClass = "" }) {
                 <li key={n.id}>
                   <button
                     onClick={() => read(n)}
-                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-slate-100 dark:hover:bg-night-line/50 ${
-                      n.lu ? "" : "bg-brand/5"
-                    }`}
+                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-slate-100 dark:hover:bg-night-line/50 ${n.lu ? "" : "bg-brand/5"
+                      }`}
                   >
                     <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.lu ? "bg-transparent" : "bg-brand"}`} />
                     <span className="min-w-0">

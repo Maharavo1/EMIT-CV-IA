@@ -1,18 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createCv,
+  deleteCv,
+  emptyCv,
+  fromBackendCv,
+  getCv,
+  listCvs,
+  publishCv,
+  toBackendCv,
+  unpublishCv,
+  updateCv,
+} from "@/api/cv.api";
+import { getProfil, updateDisponibilite, updateProfil } from "@/api/profil.api";
 
-const KEY = "emit_cv_demo";
-const uid = () => Math.random().toString(36).slice(2, 9);
-
-export const emptyCv = {
-  titre: "",
-  statut: "brouillon", // brouillon | publie
-  source: "cree", // cree | importe
-  modele: "moderne", // classique | moderne | minimal
-  profil: { nom: "", poste: "", email: "", telephone: "", adresse: "", resume: "", disponibilite: "" },
-  competences: [],
-  formations: [],
-  experiences: [],
-};
+const uid = () => `local-${Math.random().toString(36).slice(2, 9)}`;
 
 const newItem = {
   competences: () => ({ id: uid(), nom: "", niveau: "intermediaire" }),
@@ -20,80 +21,184 @@ const newItem = {
   experiences: () => ({ id: uid(), poste: "", entreprise: "", dateDebut: "", dateFin: "", description: "" }),
 };
 
-const normalize = (data) => ({ ...emptyCv, ...data, profil: { ...emptyCv.profil, ...data?.profil } });
+const normalizeLocal = (data) => ({
+  ...emptyCv,
+  ...data,
+  profil: { ...emptyCv.profil, ...data?.profil },
+  competences: data?.competences || [],
+  formations: data?.formations || [],
+  experiences: data?.experiences || [],
+  projets: data?.projets || [],
+});
 
-const load = () => {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? normalize(JSON.parse(raw)) : emptyCv;
-  } catch {
-    return emptyCv;
-  }
-};
-
-// Équivalent de calculerCompletude() du diagramme de classes
 export const calculerCompletude = (cv) => {
-  const p = cv.profil;
+  const p = cv.profil || emptyCv.profil;
   const checks = [
-    p.nom.trim(),
-    p.email.trim(),
-    p.telephone.trim(),
-    p.resume.trim(),
+    p.nom?.trim(),
+    p.email?.trim(),
+    p.telephone?.trim(),
+    p.resume?.trim(),
     p.disponibilite,
-    cv.formations.some((f) => f.diplome.trim()),
-    cv.competences.filter((c) => c.nom.trim()).length >= 3,
-    cv.experiences.some((e) => e.poste.trim()),
+    cv.formations?.some((f) => f.diplome?.trim()),
+    cv.competences?.filter((c) => c.nom?.trim()).length >= 3,
+    cv.experiences?.some((e) => e.poste?.trim()),
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 };
 
-export function useCv() {
-  const [cv, setCv] = useState(load);
+const availabilityPayload = (value) => {
+  if (value === "notAvailable") return { disponible: false, dispo_type: "tous" };
+  if (value === "oneMonth") return { disponible: true, dispo_type: "tous" };
+  if (value === "threeMonths") return { disponible: true, dispo_type: "tous" };
+  return { disponible: true, dispo_type: "tous" };
+};
 
-  // Enregistrement automatique (démo : navigateur uniquement)
+export function useCv() {
+  const [cv, setCv] = useState(emptyCv);
+  const [ready, setReady] = useState(false);
+  const profileRef = useRef(null);
+  const lastSavedCvRef = useRef("");
+  const lastSavedProfileRef = useRef("");
+  const lastSavedAvailabilityRef = useRef("");
+  const saveSequenceRef = useRef(0);
+
   useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(cv));
-    } catch {
-      /* stockage indisponible */
+    let active = true;
+    (async () => {
+      try {
+        const profile = await getProfil();
+        if (!active) return;
+        profileRef.current = profile;
+        const resumes = await listCvs();
+        if (!active) return;
+        if (resumes.length) {
+          const detail = await getCv(resumes[0].id);
+          if (active) setCv(fromBackendCv(detail, profile));
+        } else {
+          setCv(normalizeLocal({ profil: {
+            ...emptyCv.profil,
+            nom: profile.nom || "",
+            email: profile.email || "",
+            telephone: profile.telephone || "",
+            adresse: profile.adresse || "",
+            disponibilite: profile.disponible ? "immediate" : "notAvailable",
+          } }));
+        }
+      } catch {
+        // L’erreur sera visible lorsque l’utilisateur tentera une sauvegarde.
+      } finally {
+        if (active) setReady(true);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const persist = useCallback(async (current) => {
+    if (!current.titre?.trim() || current.titre.trim().length < 2) return;
+    const payloadKey = JSON.stringify(toBackendCv(current));
+    if (payloadKey === lastSavedCvRef.current) return;
+    const sequence = ++saveSequenceRef.current;
+    const saved = current.id ? await updateCv(current) : await createCv(current);
+    if (sequence !== saveSequenceRef.current) return;
+    lastSavedCvRef.current = JSON.stringify(toBackendCv(current));
+    setCv((previous) => ({
+      ...fromBackendCv(saved, profileRef.current || {}),
+      profil: { ...previous.profil, resume: saved.resume || previous.profil.resume },
+    }));
+
+    const profile = profileRef.current;
+    if (!profile) return;
+    const profileData = {
+      nom: current.profil.nom.trim(),
+      matricule: profile.matricule,
+      mention_id: profile.mention_id,
+      niveau_id: profile.niveau_id,
+      telephone: current.profil.telephone.trim() || null,
+      adresse: current.profil.adresse.trim() || null,
+    };
+    const profileKey = JSON.stringify(profileData);
+    if (profileKey !== lastSavedProfileRef.current && profileData.nom && profileData.mention_id) {
+      const updatedProfile = await updateProfil({ data: profileData });
+      profileRef.current = updatedProfile;
+      lastSavedProfileRef.current = profileKey;
     }
-  }, [cv]);
+    const availability = availabilityPayload(current.profil.disponibilite);
+    const availabilityKey = JSON.stringify(availability);
+    if (availabilityKey !== lastSavedAvailabilityRef.current) {
+      const updatedProfile = await updateDisponibilite(availability);
+      profileRef.current = updatedProfile;
+      lastSavedAvailabilityRef.current = availabilityKey;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !cv.titre?.trim()) return undefined;
+    const timer = window.setTimeout(() => {
+      persist(cv).catch(() => undefined);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [cv, persist, ready]);
 
   const completude = useMemo(() => calculerCompletude(cv), [cv]);
 
-  const setField = useCallback((key, value) => setCv((c) => ({ ...c, [key]: value })), []);
+  const setField = useCallback((key, value) => setCv((current) => ({ ...current, [key]: value })), []);
+  const setProfil = useCallback((field, value) => setCv((current) => ({
+    ...current,
+    profil: { ...current.profil, [field]: value },
+  })), []);
+  const addItem = useCallback((section) => setCv((current) => ({
+    ...current,
+    [section]: [...current[section], newItem[section]()],
+  })), []);
+  const updateItem = useCallback((section, id, field, value) => setCv((current) => ({
+    ...current,
+    [section]: current[section].map((item) => (item.id === id ? { ...item, [field]: value } : item)),
+  })), []);
+  const removeItem = useCallback((section, id) => setCv((current) => ({
+    ...current,
+    [section]: current[section].filter((item) => item.id !== id),
+  })), []);
 
-  const setProfil = useCallback(
-    (field, value) => setCv((c) => ({ ...c, profil: { ...c.profil, [field]: value } })),
-    [],
-  );
+  const replace = useCallback((data) => {
+    const next = data?.id ? fromBackendCv(data, profileRef.current || {}) : normalizeLocal(data);
+    setCv((current) => ({ ...next, modele: current.modele, statut: data?.statut || "brouillon" }));
+    lastSavedCvRef.current = data?.id ? JSON.stringify(toBackendCv(next)) : "";
+  }, []);
 
-  const addItem = useCallback(
-    (section) => setCv((c) => ({ ...c, [section]: [...c[section], newItem[section]()] })),
-    [],
-  );
+  const publish = useCallback(async () => {
+    const current = cv;
+    const created = current.id ? current : await createCv(current);
+    const saved = await publishCv(created.id);
+    const next = fromBackendCv(saved, profileRef.current || {});
+    setCv((previous) => ({ ...next, profil: { ...previous.profil, resume: next.profil.resume } }));
+    lastSavedCvRef.current = JSON.stringify(toBackendCv(next));
+  }, [cv]);
 
-  const updateItem = useCallback(
-    (section, id, field, value) =>
-      setCv((c) => ({
-        ...c,
-        [section]: c[section].map((it) => (it.id === id ? { ...it, [field]: value } : it)),
-      })),
-    [],
-  );
+  const unpublish = useCallback(async () => {
+    if (!cv.id) return;
+    const saved = await unpublishCv(cv.id);
+    const next = fromBackendCv(saved, profileRef.current || {});
+    setCv((previous) => ({ ...next, profil: { ...previous.profil, resume: next.profil.resume } }));
+  }, [cv.id]);
 
-  const removeItem = useCallback(
-    (section, id) => setCv((c) => ({ ...c, [section]: c[section].filter((it) => it.id !== id) })),
-    [],
-  );
+  const reset = useCallback(async () => {
+    if (cv.id) await deleteCv(cv.id);
+    setCv(normalizeLocal({ profil: cv.profil }));
+    lastSavedCvRef.current = "";
+  }, [cv.id, cv.profil]);
 
-  // Remplace le contenu (import) en gardant le modèle choisi
-  const replace = useCallback(
-    (data) => setCv((c) => ({ ...normalize(data), modele: c.modele, statut: "brouillon" })),
-    [],
-  );
-
-  const reset = useCallback(() => setCv(emptyCv), []);
-
-  return { cv, completude, setField, setProfil, addItem, updateItem, removeItem, replace, reset };
+  return {
+    cv,
+    completude,
+    ready,
+    setField,
+    setProfil,
+    addItem,
+    updateItem,
+    removeItem,
+    replace,
+    publish,
+    unpublish,
+    reset,
+  };
 }

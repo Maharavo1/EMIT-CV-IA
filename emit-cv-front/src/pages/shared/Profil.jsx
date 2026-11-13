@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, Trash2, Loader2, CheckCircle2, AlertCircle, Eye, EyeOff } from "lucide-react";
 import Avatar from "@/components/common/Avatar";
 import Field from "@/components/cv/Field";
 import { MENTIONS, NIVEAUX_ETUDE } from "@/constants/academic";
 import { ROLES } from "@/constants/roles";
-import { updateProfil, changePassword } from "@/api/profil.api";
+import { getProfil, updateProfil, changePassword } from "@/api/profil.api";
 import { resizeImage } from "@/utils/image";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/hooks/useLanguage";
@@ -67,6 +67,24 @@ export default function Profil() {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const setP = (key) => (e) => setPwd((p) => ({ ...p, [key]: e.target.value }));
 
+  useEffect(() => {
+    if (!isStudent) return undefined;
+    let active = true;
+    getProfil().then((data) => {
+      if (!active) return;
+      setForm((current) => ({
+        ...current,
+        nom: data.nom || current.nom,
+        matricule: data.matricule || current.matricule,
+        telephone: data.telephone || "",
+        adresse: data.adresse || "",
+        mention: data.mention_nom || current.mention,
+        niveau: data.niveau_nom || current.niveau,
+      }));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [isStudent]);
+
   const shownPhoto = photo === null ? null : photo ? photo.preview : user.photo;
   const editable = isStudent ? ["nom", "telephone", "adresse", "mention", "niveau"] : ["nom", "telephone", "adresse", "poste"];
   const dirty = photo !== undefined || editable.some((k) => (form[k] ?? "") !== (base[k] ?? ""));
@@ -99,12 +117,13 @@ export default function Profil() {
     try {
       const data = {
         nom: form.nom.trim(),
+        matricule: form.matricule || user.matricule,
         telephone: form.telephone.trim(),
         adresse: form.adresse.trim(),
         ...(isStudent ? { mention: form.mention, niveau: form.niveau } : { poste: form.poste.trim() }),
       };
       const updated = await updateProfil({ data, photo });
-      updateUser(updated);
+      updateUser({ ...user, ...updated, mention: updated.mention_nom, niveau: updated.niveau_nom });
       setPhoto(undefined);
       setInfoNotice({ type: "ok", text: t("profile.info.saved") });
     } catch {

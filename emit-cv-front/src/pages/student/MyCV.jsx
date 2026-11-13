@@ -26,7 +26,7 @@ const toolBtn =
 
 export default function MonCV() {
   const { t } = useLanguage();
-  const { cv, completude, setField, setProfil, addItem, updateItem, removeItem, replace, reset } = useCv();
+  const { cv, completude, setField, setProfil, addItem, updateItem, removeItem, replace, publish, unpublish, reset } = useCv();
   const fileRef = useRef(null);
   const [view, setView] = useState("edit"); // mobile : edit | preview
   const [importing, setImporting] = useState(false);
@@ -57,10 +57,24 @@ export default function MonCV() {
     }
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (window.confirm(t("cv.actions.resetConfirm"))) {
-      reset();
+      try {
+        await reset();
+        setNotice(null);
+      } catch {
+        setNotice({ type: "error", key: "cv.actions.resetError" });
+      }
+    }
+  };
+
+  const handlePublication = async () => {
+    try {
+      if (isPublished) await unpublish();
+      else await publish();
       setNotice(null);
+    } catch (error) {
+      setNotice({ type: "error", key: error.response?.data?.detail ? "cv.actions.saveError" : "cv.actions.saveError" });
     }
   };
 
@@ -101,7 +115,7 @@ export default function MonCV() {
         </button>
 
         <button
-          onClick={() => setField("statut", isPublished ? "brouillon" : "publie")}
+          onClick={handlePublication}
           disabled={!isPublished && !canPublish}
           title={!isPublished && !canPublish ? t("cv.publishHint") : undefined}
           className={

@@ -38,10 +38,8 @@ export default function AppRoutes() {
 
       {/* Espace étudiant */}
       <Route element={<EtudiantLayout />}>
-        {/* Mon CV : volontairement ouvert pour la démo */}
-        <Route path={ROUTES.ETUDIANT_CV} element={<MonCV />} />
-
         <Route element={<ProtectedRoute roles={[ROLES.ETUDIANT]} />}>
+          <Route path={ROUTES.ETUDIANT_CV} element={<MonCV />} />
           <Route path={ROUTES.ETUDIANT_DASHBOARD} element={<EtudiantDashboard />} />
           <Route path={ROUTES.ENTRETIEN_IA} element={<Entretien />} />
           <Route path={ROUTES.ETUDIANT_PROFIL} element={<Profil />} />

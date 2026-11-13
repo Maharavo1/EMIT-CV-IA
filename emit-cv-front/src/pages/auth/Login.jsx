@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { getHomeRoute } from "@/utils/redirect";
@@ -11,6 +11,7 @@ const inputClass =
 
 export default function Login() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { t } = useLanguage();
   const { user, login } = useAuth();
   const [form, setForm] = useState({ email: "", password: "" });
@@ -29,10 +30,17 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      await login(form.email.trim(), form.password);
+      const authenticatedUser = await login(form.email.trim(), form.password);
+      // Navigation explicite : l'utilisateur ne doit pas avoir besoin de
+      // rafraîchir la page après une connexion réussie.
+      navigate(from || getHomeRoute(authenticatedUser), { replace: true });
     } catch (err) {
       const status = err.response?.status;
-      if (status === 400 || status === 401) setError(t("login.invalid"));
+      if (status === 429) {
+        const retryAfter = Number(err.response.headers?.["retry-after"] || 900);
+        const minutes = Math.max(1, Math.ceil(retryAfter / 60));
+        setError(t("login.rateLimited", { minutes }));
+      } else if (status === 400 || status === 401) setError(t("login.invalid"));
       else if (!err.response) setError(t("login.network"));
       else setError(t("login.generic"));
     } finally {

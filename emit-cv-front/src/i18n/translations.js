@@ -120,7 +120,7 @@ export const translations = {
       send: "Envoyer le message",
       sent: "Merci ! Votre message a bien été pris en compte.",
     },
-    login: {
+        login: {
       title: "Connexion",
       subtitle: "Accédez à votre espace EMIT-CV-IA",
       email: "Adresse email",
@@ -132,6 +132,7 @@ export const translations = {
       register: "Créer un compte",
       invalid: "Email ou mot de passe incorrect.",
       registered: "Compte créé avec succès. Vous pouvez maintenant vous connecter.",
+      rateLimited: "Trop de tentatives. Réessayez dans environ {minutes} minute(s).",
       network: "Impossible de joindre le serveur. Réessayez plus tard.",
       generic: "Une erreur est survenue. Réessayez.",
       showPassword: "Afficher le mot de passe",
@@ -142,9 +143,9 @@ export const translations = {
         "Recevez des offres adaptées à votre profil",
         "Administrateurs : consultez les candidats classés par l'IA",
       ],
-
+      
     },
-    register: {
+        register: {
       title: "Créer un compte",
       subtitle: "Rejoignez EMIT-CV-IA et valorisez votre profil",
       name: "Nom complet",
@@ -164,11 +165,11 @@ export const translations = {
       notAllowed: "Ces informations ne correspondent pas à un étudiant autorisé par l'EMIT.",
       invalid: "Les informations saisies sont invalides.",
     },
-    cv: {
+        cv: {
       title: "Mon CV",
       subtitle:
         "Créez, importez et publiez votre CV. Il sera analysé par l'IA pour vous recommander les offres les plus adaptées.",
-      demo: "Mode démo : vos données sont enregistrées uniquement dans ce navigateur.",
+      demo: "Vos données sont enregistrées dans votre compte EMIT-CV-IA.",
       autosave: "Enregistré automatiquement",
       completeness: "Complétude du CV",
       publishHint: "Pour publier : renseignez votre nom et au moins une formation.",
@@ -180,10 +181,12 @@ export const translations = {
         download: "Télécharger en PDF",
         reset: "Réinitialiser",
         resetConfirm: "Effacer tout le contenu de votre CV ?",
+        saveError: "Impossible d'enregistrer le CV. Vérifiez votre connexion et réessayez.",
+        resetError: "Impossible de supprimer le CV enregistré.",
       },
       status: { brouillon: "Brouillon", publie: "Publié" },
       import: {
-        ok: "CV importé (démo : données d'exemple). Vérifiez et complétez les informations.",
+        ok: "CV importé et enregistré. Vérifiez et complétez les informations.",
         badType: "Format non supporté. Utilisez un fichier PDF ou Word.",
         tooBig: "Fichier trop volumineux (5 Mo maximum).",
         error: "L'import a échoué. Réessayez.",
@@ -240,7 +243,7 @@ export const translations = {
         job: "Votre poste visé",
       },
     },
-    side: {
+      side: {
       dashboard: "Tableau de bord",
       cv: "Mon CV",
       offers: "Offres",
@@ -250,7 +253,7 @@ export const translations = {
       student: "Étudiant",
       candidates: "Candidats recommandés",
       profiles: "Recherche de profils",
-      history: "Historiques",
+      history:"Historiques",
       profile: "Mon profil",
     },
     dash: {
@@ -280,7 +283,7 @@ export const translations = {
         seeAll: "Toutes les offres",
       },
     },
-    interview: {
+        interview: {
       title: "Entretien avec l'IA",
       subtitle: "Entraînez-vous avec un recruteur virtuel avant le vrai entretien.",
       reassure:
@@ -339,7 +342,7 @@ export const translations = {
         new: "Nouvelle simulation",
       },
     },
-    admin: {
+        admin: {
       dashboard: {
         hello: "Bonjour",
         subtitle: "Pilotez vos offres et repérez les meilleurs profils de l'EMIT.",
@@ -443,19 +446,19 @@ export const translations = {
         error: "Impossible de charger les profils.",
         view: "Voir le profil",
       },
-      history: {
+        history: {
         title: "Historique des actions",
         subtitle: "Journal de vos actions sur les offres et les candidats.",
         empty: "Aucune action enregistrée pour le moment.",
         error: "Impossible de charger l'historique.",
       },
     },
-    bell: {
+        bell: {
       title: "Notifications",
       markAll: "Tout marquer comme lu",
       empty: "Aucune notification pour le moment.",
     },
-    profile: {
+        profile: {
       title: "Mon profil",
       subtitle: "Gérez vos informations personnelles et la sécurité de votre compte.",
       roles: { admin: "Administrateur", etudiant: "Étudiant" },
@@ -623,7 +626,7 @@ export const translations = {
         },
       ],
     },
-
+       
     how: {
       title1: "How does",
       title2: "it work?",
@@ -698,7 +701,7 @@ export const translations = {
       send: "Send message",
       sent: "Thank you! Your message has been received.",
     },
-
+    
     login: {
       title: "Log in",
       subtitle: "Access your EMIT-CV-IA space",
@@ -711,6 +714,7 @@ export const translations = {
       register: "Create an account",
       invalid: "Incorrect email or password.",
       registered: "Account created successfully. You can now log in.",
+      rateLimited: "Too many attempts. Please try again in about {minutes} minute(s).",
       network: "Unable to reach the server. Please try again later.",
       generic: "Something went wrong. Please try again.",
       showPassword: "Show password",
@@ -722,7 +726,7 @@ export const translations = {
         "Administrators: view candidates ranked by AI",
       ],
     },
-    register: {
+        register: {
       title: "Create an account",
       subtitle: "Join EMIT-CV-IA and showcase your profile",
       name: "Full name",
@@ -742,11 +746,11 @@ export const translations = {
       notAllowed: "These details do not match an EMIT-authorized student.",
       invalid: "The information provided is invalid.",
     },
-    cv: {
+        cv: {
       title: "My CV",
       subtitle:
         "Create, import and publish your CV. It will be analyzed by AI to recommend the most suitable offers.",
-      demo: "Demo mode: your data is saved in this browser only.",
+      demo: "Your data is saved in your EMIT-CV-IA account.",
       autosave: "Saved automatically",
       completeness: "CV completeness",
       publishHint: "To publish: fill in your name and at least one education entry.",
@@ -758,10 +762,12 @@ export const translations = {
         download: "Download as PDF",
         reset: "Reset",
         resetConfirm: "Erase all the content of your CV?",
+        saveError: "Unable to save the CV. Check your connection and try again.",
+        resetError: "Unable to delete the saved CV.",
       },
       status: { brouillon: "Draft", publie: "Published" },
       import: {
-        ok: "CV imported (demo: sample data). Please review and complete the information.",
+        ok: "CV imported and saved. Please review and complete the information.",
         badType: "Unsupported format. Use a PDF or Word file.",
         tooBig: "File too large (5 MB maximum).",
         error: "Import failed. Please try again.",
@@ -818,7 +824,7 @@ export const translations = {
         job: "Your target position",
       },
     },
-    side: {
+         side: {
       dashboard: "Dashboard",
       cv: "My CV",
       offers: "Offers",
@@ -858,7 +864,7 @@ export const translations = {
         seeAll: "All offers",
       },
     },
-    interview: {
+        interview: {
       title: "Interview with AI",
       subtitle: "Practice with a virtual recruiter before the real interview.",
       reassure:
@@ -917,7 +923,7 @@ export const translations = {
         new: "New simulation",
       },
     },
-    admin: {
+        admin: {
       dashboard: {
         hello: "Hello",
         subtitle: "Manage your offers and spot the best EMIT profiles.",
@@ -1101,7 +1107,7 @@ export const translations = {
       rejected: "Candidate rejected: {nom} for \"{titre}\"",
       reset: "Decision cancelled: {nom} for \"{titre}\"",
     },
-    offers: {
+      offers: {
       title1: "Our",
       title2: "offers",
       subtitle: "Internships, jobs and projects selected for EMIT students.",
